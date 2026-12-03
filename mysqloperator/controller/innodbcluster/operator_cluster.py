@@ -461,6 +461,44 @@ def refresh_existing_cluster_status(clusters: List[InnoDBCluster], logger: Logge
                 cluster.namespace, cluster.name, exc)
 
 
+@kopf.timer(
+    consts.GROUP,
+    consts.VERSION,
+    consts.INNODBCLUSTER_PLURAL,
+    interval=60.0,
+    initial_delay=30.0,
+    sharp=False,
+)
+def periodic_cluster_recovery(body: Body, logger: Logger, **kwargs) -> None:
+    cluster = InnoDBCluster(body)
+
+    with ClusterMutex(cluster, context="periodic-recovery"):
+        if cluster.deleting or not cluster.get_create_time():
+            return
+
+        cluster_ctl = ClusterController(cluster)
+        diagnostic = cluster_ctl.probe_status(logger)
+
+        if diagnostic.status != diagnose.ClusterDiagStatus.OFFLINE:
+            return
+
+        pods = cluster.get_pods()
+        if not pods or any(pod.deleting for pod in pods):
+            return
+
+        if len(pods) != cluster.parsed_spec.instances:
+            raise kopf.TemporaryError("Incomplete cluster topology", delay=15)
+
+        logger.info(
+            "Attempting periodic recovery for OFFLINE cluster %s/%s",
+            cluster.namespace,
+            cluster.name,
+        )
+
+        cluster_ctl.repair_cluster(pods[0], diagnostic, logger)
+        cluster_ctl.probe_status(logger)
+
+
 def ensure_backup_schedules_use_current_image(clusters: List[InnoDBCluster], logger: Logger) -> None:
     for cluster in clusters:
         try:

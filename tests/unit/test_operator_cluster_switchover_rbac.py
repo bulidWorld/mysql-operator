@@ -85,6 +85,7 @@ def operator_cluster_module(monkeypatch):
         delete=_decorator,
         field=_decorator,
     )
+    kopf_stub.timer = _decorator
     kopf_stub.adopt = lambda *args, **kwargs: None
     kopf_stub.Patch = dict
     kopf_stub.TemporaryError = Exception
