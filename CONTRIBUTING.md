@@ -62,6 +62,12 @@ The following tips provide technical details to follow when writing code for the
 
 Building container images for the MySQL Operator with our provided `Dockerfile` and build scripts can be a bit tedious, as they are tied to our development environment.
 
+The root `Dockerfile` uses a Python 3.13.12 build stage to install the dependencies from `docker-deps/requirements.txt`, then copies them into the final Oracle Linux image. Build the complete image in one command:
+
+    docker build --platform linux/amd64 -f Dockerfile -t mysql/community-operator:dev .
+
+Use `linux/arm64` to build for ARM64. Cross-building for ARM64 on an AMD64 machine requires Docker Buildx and QEMU support. Replace the image name and tag with the registry and repository you use.
+
 For changes only to the Operator code, which don't require changes to dependencies, an easy alternative is just to patch the images we provide adding your code changes. A way to facilitate is via a `Dockerfile` like this:
 
     ARG BASE_VERSION=26.10.0-2.3.2

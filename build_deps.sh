@@ -1,15 +1,25 @@
-# Copyright (c) 2023, Oracle and/or its affiliates.
+#!/bin/bash
+# Copyright (c) 2023, 2026, Oracle and/or its affiliates.
 #
 # Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
 #
 
-#!/bin/bash
+# Usage: ./build_deps.sh [amd64|arm64] [dependency-image-repository]
+# Example: ./build_deps.sh arm64 registry.example/mysql/mysql-operator-python-deps
 
-PYTHON_TARBALL=$1
-PYTHON_ROOT=$2
-PYTHON_BASE_DIR=$3
-ARCH=amd64; [ -n "$4" ] && ARCH=$4
+set -euo pipefail
 
-py_ver=`echo $PYTHON_ROOT | cut -d'-' -f2`
+PYTHON_VERSION=3.13.12
+ARCH=${1:-amd64}
+IMAGE_REPOSITORY=${2:-mysql/mysql-operator-python-deps}
 
-docker build --build-arg PYTHON_TARBALL=${PYTHON_TARBALL} --build-arg PYTHON_ROOT=${PYTHON_ROOT} --build-arg PYTHON_BASE_DIR=${PYTHON_BASE_DIR} -t mysql/mysql-operator-python-deps:$py_ver-$ARCH .
+if [[ ! "$ARCH" =~ ^(amd64|arm64)$ ]]; then
+  echo "Error: Invalid architecture '$ARCH' (expected amd64 or arm64)." >&2
+  exit 1
+fi
+
+docker build \
+  --platform "linux/${ARCH}" \
+  -f docker-deps/Dockerfile \
+  -t "${IMAGE_REPOSITORY}:${PYTHON_VERSION}-${ARCH}" \
+  docker-deps
